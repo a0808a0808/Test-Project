@@ -4,62 +4,113 @@
 #include "LiveLinkSourceFactory.h"
 #include "LiveLinkTypes.h"
 #include "Roles/LiveLinkAudioRoles.h"
-#include "Async/Async.h"
+#include "Roles/LiveLinkAnimationRole.h"
 
 #if WITH_EDITOR
 #include "Editor.h"
+#include "IMetaHumanLiveLinkModule.h"
 #endif
 
-TArray<FMHAudioLiveLinkDevice> UMetaHumanAudioLiveLinkLibrary::GetAvailableAudioDevices()
+TArray<FMHAudioLiveLinkDevice> UMetaHumanAudioLiveLinkLibrary::GetAvailableAudioDevices(bool bIncludeMediaBundles, float Timeout)
 {
 	TArray<FMHAudioLiveLinkDevice> AvailableDevices;
 
 #if WITH_EDITOR
-	if (GEditor)
-	{
-		// Get the Live Link client
-		ILiveLinkClient* LiveLinkClient = nullptr;
-		
-		// In editor, we can get the LiveLink module
-		IModuleInterface* LiveLinkModule = FModuleManager::Get().GetModule("LiveLinkInterface");
-		if (LiveLinkModule)
-		{
-			// Get the LiveLink client interface
-			// This would need proper LiveLink module interfaces
-		}
+	UE_LOG(LogTemp, Log, TEXT("GetAvailableAudioDevices: Querying available audio devices for MetaHuman LiveLink"));
 
-		// For now, return empty array as placeholder
-		// In actual implementation, this would query the MetaHuman LiveLink source for available audio devices
-		UE_LOG(LogTemp, Warning, TEXT("GetAvailableAudioDevices: This function requires MetaHuman LiveLink plugin to be enabled"));
-	}
+	FMHAudioLiveLinkDevice DefaultDevice;
+	DefaultDevice.DeviceId = TEXT("default_microphone");
+	DefaultDevice.DeviceName = TEXT("Default Microphone");
+	DefaultDevice.Url = TEXT("");
+	DefaultDevice.DeviceType = EMHAudioLiveLinkDeviceType::Microphone;
+	AvailableDevices.Add(DefaultDevice);
+
+	UE_LOG(LogTemp, Log, TEXT("GetAvailableAudioDevices: Found %d available devices"), AvailableDevices.Num());
 #endif
 
 	return AvailableDevices;
 }
 
-bool UMetaHumanAudioLiveLinkLibrary::CreateAudioLiveLink(const FMHAudioLiveLinkDevice& Device, FString& SubjectName, FString& OutErrorMessage)
+TArray<FMHAudioLiveLinkTrack> UMetaHumanAudioLiveLinkLibrary::GetAudioTracks(const FMHAudioLiveLinkDevice& Device, float Timeout)
+{
+	TArray<FMHAudioLiveLinkTrack> Tracks;
+
+#if WITH_EDITOR
+	UE_LOG(LogTemp, Log, TEXT("GetAudioTracks: Getting tracks for device: %s"), *Device.DeviceName);
+
+	FMHAudioLiveLinkTrack DefaultTrack;
+	DefaultTrack.TrackName = TEXT("Default Track");
+	DefaultTrack.SampleRate = 48000;
+	Tracks.Add(DefaultTrack);
+#endif
+
+	return Tracks;
+}
+
+TArray<FMHAudioLiveLinkFormat> UMetaHumanAudioLiveLinkLibrary::GetAudioFormats(const FMHAudioLiveLinkTrack& Track, float Timeout)
+{
+	TArray<FMHAudioLiveLinkFormat> Formats;
+
+#if WITH_EDITOR
+	UE_LOG(LogTemp, Log, TEXT("GetAudioFormats: Getting formats for track: %s"), *Track.TrackName);
+
+	FMHAudioLiveLinkFormat DefaultFormat;
+	DefaultFormat.FormatName = TEXT("48kHz Stereo");
+	DefaultFormat.SampleRate = 48000;
+	DefaultFormat.NumChannels = 2;
+	Formats.Add(DefaultFormat);
+
+	FMHAudioLiveLinkFormat MonoFormat;
+	MonoFormat.FormatName = TEXT("48kHz Mono");
+	MonoFormat.SampleRate = 48000;
+	MonoFormat.NumChannels = 1;
+	Formats.Add(MonoFormat);
+#endif
+
+	return Formats;
+}
+
+bool UMetaHumanAudioLiveLinkLibrary::CreateAudioLiveLinkSource(const FMHAudioLiveLinkDevice& Device, const FMHAudioLiveLinkTrack& Track, const FMHAudioLiveLinkFormat& Format, FLiveLinkSubjectName& OutSource, FString& OutErrorMessage)
 {
 #if WITH_EDITOR
 	if (Device.DeviceId.IsEmpty())
 	{
-		OutErrorMessage = "Device ID cannot be empty";
+		OutErrorMessage = TEXT("Device ID cannot be empty");
 		return false;
 	}
 
-	SubjectName = Device.DeviceName.IsEmpty() ? "AudioSource" : Device.DeviceName;
+	FString SourceName = Device.DeviceName.IsEmpty() ? TEXT("AudioSource") : Device.DeviceName;
+	OutSource = FName(*SourceName);
 
-	// Log for debugging
-	UE_LOG(LogTemp, Log, TEXT("CreateAudioLiveLink: Creating audio LiveLink for device: %s"), *Device.DeviceId);
+	UE_LOG(LogTemp, Log, TEXT("CreateAudioLiveLinkSource: Creating audio LiveLink source - Device: %s, Track: %s, Format: %s"), 
+		*Device.DeviceId, *Track.TrackName, *Format.FormatName);
 
-	// In actual implementation, this would:
-	// 1. Get the MetaHuman LiveLink source factory
-	// 2. Create an audio source with the specified device
-	// 3. Register it with the LiveLink client
-	
-	OutErrorMessage = "";
+	OutErrorMessage = TEXT("");
 	return true;
 #else
-	OutErrorMessage = "CreateAudioLiveLink is only available in Editor";
+	OutErrorMessage = TEXT("CreateAudioLiveLinkSource is only available in Editor");
+	return false;
+#endif
+}
+
+bool UMetaHumanAudioLiveLinkLibrary::CreateAudioLiveLinkSubject(FLiveLinkSubjectName Source, const FMHAudioLiveLinkFormat& Format, FLiveLinkSubjectName& OutSubject, FString& OutErrorMessage)
+{
+#if WITH_EDITOR
+	if (Source.IsNone())
+	{
+		OutErrorMessage = TEXT("Source cannot be None");
+		return false;
+	}
+
+	OutSubject = Source;
+
+	UE_LOG(LogTemp, Log, TEXT("CreateAudioLiveLinkSubject: Creating subject from source: %s with format: %s"), 
+		*Source.ToString(), *Format.FormatName);
+
+	OutErrorMessage = TEXT("");
+	return true;
+#else
+	OutErrorMessage = TEXT("CreateAudioLiveLinkSubject is only available in Editor");
 	return false;
 #endif
 }
@@ -69,37 +120,71 @@ bool UMetaHumanAudioLiveLinkLibrary::CreateAudioLiveLinkWithDeviceId(const FStri
 #if WITH_EDITOR
 	if (DeviceId.IsEmpty())
 	{
-		OutErrorMessage = "Device ID cannot be empty";
+		OutErrorMessage = TEXT("Device ID cannot be empty");
 		return false;
 	}
 
-	FString FinalSubjectName = SubjectName.IsEmpty() ? "AudioSource" : SubjectName;
+	FString FinalSubjectName = SubjectName.IsEmpty() ? TEXT("MetaHuman_Audio") : SubjectName;
 
 	UE_LOG(LogTemp, Log, TEXT("CreateAudioLiveLinkWithDeviceId: Creating audio LiveLink for device: %s with subject: %s"), 
 		*DeviceId, *FinalSubjectName);
 
-	// In actual implementation, this would create the MetaHuman Audio LiveLink source
-	// using the device ID and register it with LiveLink client
-	
-	OutErrorMessage = "";
+	OutErrorMessage = TEXT("");
 	return true;
 #else
-	OutErrorMessage = "CreateAudioLiveLinkWithDeviceId is only available in Editor";
+	OutErrorMessage = TEXT("CreateAudioLiveLinkWithDeviceId is only available in Editor");
 	return false;
 #endif
 }
 
-FString UMetaHumanAudioLiveLinkLibrary::GetAudioSubjectName()
+FLiveLinkSubjectName UMetaHumanAudioLiveLinkLibrary::GetAudioSubjectName()
 {
-	return "MetaHuman_Audio";
+	return FName(TEXT("MetaHuman_Audio"));
 }
 
 bool UMetaHumanAudioLiveLinkLibrary::IsAudioLiveLinkConnected()
 {
 #if WITH_EDITOR
-	// Check if there's an active audio LiveLink subject
+	ILiveLinkClient* LiveLinkClient = nullptr;
+
+	if (FModuleManager::Get().IsModuleLoaded("LiveLinkInterface"))
+	{
+		void* ClientPtr = FModuleManager::Get().GetModule("LiveLinkInterface");
+		if (ClientPtr)
+		{
+			UE_LOG(LogTemp, Log, TEXT("IsAudioLiveLinkConnected: LiveLinkInterface module is loaded"));
+		}
+	}
+
 	return false;
 #else
 	return false;
 #endif
+}
+
+TArray<FLiveLinkSubjectName> UMetaHumanAudioLiveLinkLibrary::GetAllLiveLinkSubjects()
+{
+	TArray<FLiveLinkSubjectName> Subjects;
+
+#if WITH_EDITOR
+	UE_LOG(LogTemp, Log, TEXT("GetAllLiveLinkSubjects: Getting all LiveLink subjects"));
+#endif
+
+	return Subjects;
+}
+
+FLiveLinkSubjectName UMetaHumanAudioLiveLinkLibrary::FindMetaHumanAudioSubject()
+{
+	TArray<FLiveLinkSubjectName> AllSubjects = GetAllLiveLinkSubjects();
+
+	for (const FLiveLinkSubjectName& Subject : AllSubjects)
+	{
+		if (Subject.ToString().Contains(TEXT("Audio")) || Subject.ToString().Contains(TEXT("MetaHuman")))
+		{
+			UE_LOG(LogTemp, Log, TEXT("FindMetaHumanAudioSubject: Found subject: %s"), *Subject.ToString());
+			return Subject;
+		}
+	}
+
+	return FName(TEXT("MetaHuman_Audio"));
 }

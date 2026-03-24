@@ -27,6 +27,7 @@ public class MetaHumanAudioLiveLink : ModuleRules
 				"CoreUObject",
 				"Engine",
 				"LiveLinkInterface",
+				"MetaHumanLiveLink",
 				"InputCore"
 			}
 		);

@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "1.0",
 	"FriendlyName": "MetaHuman Audio LiveLink",
-	"Description": "Provides methods to create and manage MetaHuman Audio LiveLink sources",
+	"Description": "Provides methods to create and manage MetaHuman Audio LiveLink sources for UE5.6+",
 	"Category": "Animation",
 	"CreatedBy": "",
 	"CreatedByURL": "",
@@ -13,11 +13,22 @@
 	"CanContainContent": false,
 	"IsBetaVersion": false,
 	"Installed": false,
+	"EngineVersion": "5.6.0",
 	"Modules": [
 		{
 			"Name": "MetaHumanAudioLiveLink",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "MetaHumanLiveLink",
+			"Enabled": true
+		},
+		{
+			"Name": "LiveLinkInterface",
+			"Enabled": true
 		}
 	]
 }
